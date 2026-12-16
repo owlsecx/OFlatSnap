@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OFlatSnap
+GenericName=Flatpak & Snap Sandbox Permission Auditor
+Comment=Flatpak & Snap sandbox permission auditor — Flatpak overrides/remotes, Snap interfaces & confinement; effective permission scoring, hardened templates; CWE/ATT&CK, A–F grade & SARIF
+Exec=x-terminal-emulator -e bash -c "OFlatSnap; echo; read -n1 -r -p 'Press any key to close...'"
+Icon=/usr/share/icons/Owl.png
+Terminal=false
+Categories=OScan;
+Keywords=OFlatSnap;owlsec;flatpak;snap;sandbox;permissions;confinement;audit;
+StartupNotify=true

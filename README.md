@@ -1,90 +1,96 @@
-# 🦉 OFlatSnap
+<h1 align="center">🦉 OFlatSnap</h1>
+
+<p align="center"><b>Flatpak &amp; Snap Sandbox Permission Auditor</b><br/>
+Flatpak · overrides · remotes · Snap · interfaces · confinement · effective-permission scoring</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0c10?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Category-OCore-blue?style=flat-square"/>
-  <img src="https://img.shields.io/badge/License-Source_by_2027-red?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Part%20of-OwlSec%20Toolkit-7b5ea7?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Version-1.0.0-cyan?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OScan-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Python-3.8%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
-> **OFlatSnap** — Flatpak & Snap Sandbox Permission Auditor
+<p align="center">
+  <a href="https://github.com/owlsecx/OFlatSnap/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://owlsec.org"><b>owlsec.org</b></a>
+</p>
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY** — Use only on systems you own or have explicit written permission to test. Unauthorised use is illegal.
-
----
+> ⚠️ **AUTHORISED SECURITY TESTING USE ONLY.** Audit only systems you own or are
+> explicitly permitted to assess.
 
 ## 📌 Overview
 
-OFlatSnap — Flatpak & Snap Sandbox Permission Auditor. It provides flatpak metadata parser (system + user installs, `flatpak info --show-permissions` text exports); Override merger — global + per-app, system + user, negation (!) handling, widening detection. Built-in demo/self-test paths and severity gates help validate detections without touching production when those flags are used.
+> 🔓 Fully open source (GNU GPL-3.0) · pure Python standard library · no runtime dependencies.
 
----
+OFlatSnap audits Flatpak and Snap application sandboxes from their metadata on
+disk, strictly offline and read-only. For **Flatpak** it parses the keyfile
+metadata, per-app overrides and configured remotes, then scores the *effective*
+permission set — filesystem access, devices, sockets (X11 / Wayland / PulseAudio),
+the session and system D-Bus, and portals. For **Snap** it reads `snap.yaml` and
+the interface connection lists and flags classic confinement, dangerous plugs /
+slots and risky auto-connections. Findings map to a CWE and a MITRE ATT&CK
+technique, are scored into an A–F grade, and export as TXT / Markdown / JSON /
+CSV / SARIF, with hardened override templates included.
+
+## 💭 Why I built this
+
+"It's sandboxed" means very little once an app has `--filesystem=host`,
+`--socket=x11`, `--talk-name=org.freedesktop.Flatpak` or a snap on classic
+confinement. The real permission set is the *union* of the app manifest and the
+user overrides, which is hard to reason about by hand. I wanted one offline tool
+that computes the effective permissions, grades how much the sandbox is actually
+giving away, and prints the hardened override to lock it back down.
 
 ## ✨ Features
 
-- Flatpak metadata parser (system + user installs, `flatpak info --show-permissions` text exports)
-- Override merger — global + per-app, system + user, negation (!) handling, widening detection
-- Remote auditor — gpg-verify / gpg-verify-summary, plain-HTTP URLs, credential-bearing URLs (masked)
-- Sandbox-escape detection: org.freedesktop.Flatpak, host filesystem, device=all, session/system bus, portal-implementation bypass, devel/ptrace feature
-- EOL runtime database (GNOME / KDE / Freedesktop)
-- Snap auditor — `snap list` / `snap connections` exports, snap.yaml, snapd state.json, sideloaded (--dangerous) revisions, devmode / classic / try
+- **Flatpak** — keyfile metadata, per-app **overrides**, **remotes**
+- **Effective permission** scoring — filesystem, devices, sockets, D-Bus, portals
+- **Snap** — `snap.yaml`, interface **connections**, classic confinement,
+  dangerous interfaces & auto-connect
+- **Secret masking**, severity model
+- **Framework mapping** — CWE + MITRE ATT&CK, A–F grade
+- **Hardened override templates** (`--template`)
+- **Exports** — TXT / Markdown / JSON / CSV / SARIF, `--fail-on` CI gate
+- Rule catalogue (`--list-rules` / `--explain`), **self-test** (`--demo`)
+- Interactive menu-driven TUI and a full non-interactive CLI
 
----
+## 📥 Install
 
-## ⚙️ Requirements
-
-- **Linux**
-- **No Python installation needed** — runs as a standalone executable
-
----
+```bash
+git clone https://github.com/owlsecx/OFlatSnap.git
+cd OFlatSnap
+pip install .          # installs the `OFlatSnap` command
+# or: python3 -m oflatsnap
+```
 
 ## 🚀 Usage
 
 ```bash
-./OFlatSnap                                     # interactive menu
-./OFlatSnap --demo
-./OFlatSnap --help
+OFlatSnap                                        # interactive menu
+OFlatSnap --demo                                 # sample over-permissioned apps
+OFlatSnap --scan                                 # audit installed Flatpaks & Snaps
+OFlatSnap --root ./rootfs --format sarif -o out.sarif --fail-on high
+OFlatSnap --template | --explain FP-001 | --list-rules | --version
 ```
 
----
+## 🗂️ Project layout
+
+A Python package (`oflatsnap/`): `identity_constants`, `colour_design_system`,
+`banner`, `ui_primitives`, `config`, `severity_model`, `secret_masking`,
+`rule_catalogue`, `knowledge_base`, `finding_model`, `flatpak_keyfile`,
+`flatpak_discovery`, `flatpak_analysis`, `yaml_reader`, `snap_parsers`,
+`snap_analysis`, `scoring`, `audit_orchestration`, `hardened_templates`,
+`rendering`, `save_helpers`, `demo_selftest`, `rule_catalogue_views`,
+`interactive_modules`, `main_menu`, `cli_non_interactive_mode` and `entry_point`.
 
 ## 📦 Part of OwlSec Toolkit
 
-This tool is part of the **OwlSec** suite — a collection of 275+ security and privacy tools.
-
-🔗 [owlsec.org](https://owlsec.org)
-
----
+275+ original security and privacy tools — [owlsec.org](https://owlsec.org).
 
 ## ©️ License
 
-© 2026 Owlsec LLC. All rights reserved — source will be published by 1 January 2027.
-
-*Tools are distributed as pre-built executables until their source is published, by 1 January 2027 at the latest.*
-
----
-
-## 🔍 Verification & Transparency
-
-This tool is a pre-built executable until its source is published. These files let you see exactly what is inside it,
-without the source:
-
-- [`SBOM.cdx.json`](SBOM.cdx.json) — CycloneDX inventory: SHA-256 of this
-  binary, bundled CPython version, and every bundled library with its exact
-  version and license. Feed it to Grype, Trivy or Dependency-Track to audit
-  our dependencies for CVEs yourself.
-- [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) — the full license text
-  of every third-party component, extracted from this binary.
-
-**No telemetry, no analytics, no licence check-in.** This tool does not phone
-home. Verify that claim yourself:
-
-```bash
-sudo strace -f -e trace=network ./OFlatSnap --help   # watch every network call
-firejail --net=none ./OFlatSnap --help               # deny the network entirely
-```
-
-Release signing, GPL compliance and vulnerability reporting:
-[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+© 2026 Khaled.s.Haddad / Owlsec LLC — [GNU GPL-3.0](LICENSE).
