@@ -19,8 +19,7 @@ Flatpak · overrides · remotes · Snap · interfaces · confinement · effectiv
 
 ---
 
-> ⚠️ **AUTHORISED SECURITY TESTING USE ONLY.** Audit only systems you own or are
-> explicitly permitted to assess.
+> ⚠️ **AUTHORISED USE ONLY** — Audit only systems you own or are explicitly permitted to assess. Unauthorised use is illegal.
 
 ## 📌 Overview
 
@@ -57,6 +56,13 @@ giving away, and prints the hardened override to lock it back down.
 - **Exports** — TXT / Markdown / JSON / CSV / SARIF, `--fail-on` CI gate
 - Rule catalogue (`--list-rules` / `--explain`), **self-test** (`--demo`)
 - Interactive menu-driven TUI and a full non-interactive CLI
+
+## ⚙️ Requirements
+
+- **Linux**
+- Prebuilt binary: nothing else needed
+- From source: Python 3.8+, standard library only
+- System tools: `snap` (optional, for live snap queries)
 
 ## 📥 Install
 
