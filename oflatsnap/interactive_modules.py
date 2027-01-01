@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from .compare import DIFF_FORMATS, compare_reports, read_report, render_diff
+from .audit_orchestration import nothing_found
+from .recognise import why_unknown
+from .accepted import load_accepted
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
@@ -33,7 +37,7 @@ def offer_export(report: Dict[str, Any]) -> None:
         return
     print()
     fmts = [("1", "txt", "TXT"), ("2", "md", "Markdown"), ("3", "json", "JSON"),
-            ("4", "csv", "CSV"), ("5", "sarif", "SARIF 2.1.0"), ("6", "harden", "Hardening plan (.sh)")]
+            ("4", "csv", "CSV"), ("5", "sarif", "SARIF 2.1.0"), ("6", "html", "HTML"), ("7", "harden", "Hardening plan (.sh)")]
     for k, _f, lbl in fmts:
         print(f"  {color('[' + k + ']', C.GREEN)}  {lbl}")
     ch = input(color("  [»] Format [1]: ", C.CYAN)).strip() or "1"
@@ -45,7 +49,21 @@ def offer_export(report: Dict[str, Any]) -> None:
     offer_save(RENDERERS[sel](report), f"oflatsnap-{ts}.{_EXT[sel]}", ask_first=False)
 
 def _audit_and_show(opts: Dict[str, Any], label: str) -> None:
-    rep = spinner_run(lambda: run_audit(opts), label)
+    accepted = []
+    if CONFIG.get("accept_file"):
+        try:
+            accepted = load_accepted(CONFIG["accept_file"])
+        except (OSError, ValueError) as e:
+            err("Accepted list not used: " + str(e))
+    for key in ("snap_list", "snap_connections"):
+        why = why_unknown(Path(opts[key]).expanduser()) if opts.get(key) else ""
+        if why:
+            err(f"Not graded: {opts[key]}: {why}")
+            return
+    rep = spinner_run(lambda: run_audit(opts, accepted), label)
+    if nothing_found(rep):
+        warn("Nothing to audit: no Flatpak or Snap application, setting or export found.")
+        return
     _LAST["report"] = rep
     render_console(rep, verbose=True)
     offer_export(rep)
@@ -134,6 +152,23 @@ def module_demo() -> None:
     else:
         err("Secret leaked into report output!")
     offer_export(rep)
+
+def module_compare() -> None:
+    print_header("Compare two reports")
+    info("Two JSON reports of OFlatSnap; a line that only moved is no difference.")
+    old = ask("Older report")
+    new = ask("Newer report") if old else ""
+    if not new:
+        err("No path entered.")
+        return
+    try:
+        diff = compare_reports(read_report(old), read_report(new))
+    except (OSError, ValueError) as e:
+        err(str(e))
+        return
+    render_diff(diff)
+    offer_save(DIFF_FORMATS["html"](diff), "oflatsnap-comparison.html")
+
 
 def module_settings() -> None:
     while True:

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .accepted import accepted_text
+from .html_report import report_to_html
 from typing import Any, Dict, List
 import csv
 import hashlib
@@ -55,6 +57,7 @@ def render_console(report: Dict[str, Any], verbose: bool = True) -> None:
         section(f"{t['kind']}: {t['id']}  [{t['scope']}]  score {t['score']} ({t['grade']})")
         for f in sorted(t["findings"], key=lambda x: -_SEV_RANK.get(x["severity"], 0)):
             _print_finding(f, verbose)
+    print(accepted_text(report), end="")
 
 def _print_finding(f: Dict[str, str], verbose: bool) -> None:
     print(f"  │ {sev_label(f['severity'])} {color(f['rule'], C.CYAN)}  {color(f['title'], C.WHITE)}")
@@ -101,7 +104,7 @@ def render_txt(report: Dict[str, Any]) -> str:
             if f.get("source"):
                 out.append(f"      source   : {f['source']}")
     out.append("")
-    return "\n".join(out)
+    return "\n".join(out) + accepted_text(report)
 
 def _md_escape(s: str) -> str:
     return str(s).replace("|", "\\|").replace("\n", " ")
@@ -140,7 +143,7 @@ def render_md(report: Dict[str, Any]) -> str:
                        f"`{_md_escape(f['evidence'])}` | {f['cwe']} | {f['attack']} | "
                        f"{_md_escape(f['remediation'])} |")
     out.append("")
-    return "\n".join(out)
+    return "\n".join(out) + accepted_text(report, "md")
 
 def render_json(report: Dict[str, Any]) -> str:
     return json.dumps(report, indent=2, default=str, ensure_ascii=False)
@@ -202,5 +205,7 @@ def render_sarif(report: Dict[str, Any]) -> str:
     return json.dumps(doc, indent=2, ensure_ascii=False)
 
 RENDERERS = {"txt": render_txt, "md": render_md, "json": render_json,
-             "csv": render_csv, "sarif": render_sarif}
-_EXT = {"txt": "txt", "md": "md", "json": "json", "csv": "csv", "sarif": "sarif"}
+             "csv": render_csv, "sarif": render_sarif,
+    "html": report_to_html,
+}
+_EXT = {"txt": "txt", "md": "md", "json": "json", "csv": "csv", "sarif": "sarif", "html": "html"}

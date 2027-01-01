@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from .accepted import apply_accepted
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 import os
 import time
 
@@ -9,7 +10,7 @@ from .identity_constants import __edition__, __version__
 from .config import CONFIG
 from .finding_model import read_text
 from .flatpak_analysis import scan_flatpak
-from .scoring import finalize, fingerprint
+from .scoring import dedupe, finalize, fingerprint
 from .snap_analysis import scan_snap
 from .ui_primitives import stamp
 
@@ -18,7 +19,12 @@ from .ui_primitives import stamp
 # ═══════════════════════════════════════════════════════════════
 
 
-def run_audit(opts: Dict[str, Any]) -> Dict[str, Any]:
+def nothing_found(report: Dict[str, Any]) -> bool:
+    """True if neither an application nor a setting of Flatpak or Snap was there to judge."""
+    return not report["targets"] and all(f["rule"] in ("GEN-001", "GEN-002") for f in report["system"])
+
+
+def run_audit(opts: Dict[str, Any], accepted: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
     """Run the requested Flatpak / Snap audits and return a finalized report."""
     t0 = time.time()
     report: Dict[str, Any] = {
@@ -46,6 +52,9 @@ def run_audit(opts: Dict[str, Any]) -> Dict[str, Any]:
         report["targets"].extend(sn["targets"])
         report["system"].extend(sn["system"])
     report["elapsed"] = round(time.time() - t0, 3)
+    if accepted:
+        report = apply_accepted(report, accepted)
+        report["accepted"] = dedupe(report["accepted"])
     finalize(report)
     report["fingerprint"] = fingerprint(report)
     return report

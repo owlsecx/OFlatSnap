@@ -40,7 +40,7 @@ org.freedesktop.login1=talk
 
 [Environment]
 LD_PRELOAD=/var/tmp/libhook.so
-API_TOKEN=owlsec_demo_token_not_a_secret
+API_TOKEN=demo_tok_9f8e7d6c5b4a3210fedcba9876543210
 """,
     "var/lib/flatpak/app/org.gnome.Calculator/current/active/metadata": """[Application]
 name=org.gnome.Calculator

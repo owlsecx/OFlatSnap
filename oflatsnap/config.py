@@ -15,6 +15,7 @@ _APP_DIR      = Path.home() / "OFlatSnap"
 _CONFIG_FILE  = _APP_DIR / "config.json"
 
 _DEFAULT_CONFIG: Dict[str, Any] = {
+    "accept_file":      "",
     "min_severity":     "info",
     "fail_on":          "none",
     "flatpak_root":     "/",

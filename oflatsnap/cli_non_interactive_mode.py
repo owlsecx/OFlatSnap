@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+from .audit_orchestration import nothing_found
+from .recognise import known_only
+from .compare import show_diff
+from .compare import read_report
+from .compare import compare_reports
+from .accepted import load_accepted
+from .colour_design_system import set_no_color
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import argparse
@@ -29,6 +36,8 @@ _EPILOG = """examples:
   OFlatSnap --export-dir ./exports --format sarif -o oflatsnap.sarif
   OFlatSnap --flatpak-root /mnt/image --home /home/alice
   OFlatSnap --all --fail-on high               CI gate (exit 2)
+  OFlatSnap --all -o report.html --accept accepted.json
+  OFlatSnap --all --baseline old.json          what is new, what was resolved
   OFlatSnap --harden plan.sh                   hardened override plan
   OFlatSnap --global-template                  deny-by-default global override
   OFlatSnap --list-rules | --explain FP-040 | --demo
@@ -78,7 +87,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="query `snap list/connections` if no export given (read-only)")
     o = p.add_argument_group("output")
     o.add_argument("--format", choices=sorted(RENDERERS) + ["console"], default="console")
-    o.add_argument("-o", "--output", metavar="FILE", help="write report to FILE")
+    o.add_argument("-o", "--output", metavar="FILE",
+                   help="write the report to a file; its ending decides the format")
+    o.add_argument("--accept", metavar="FILE", help="JSON list of accepted findings (see the README)")
+    o.add_argument("--baseline", metavar="OLD.json",
+                   help="audit, then show what is new and what was resolved since a saved report")
+    o.add_argument("--compare", nargs=2, metavar=("OLD.json", "NEW.json"), help="compare two saved reports")
+    o.add_argument("--no-color", action="store_true", help="disable ANSI colours")
     o.add_argument("--min-severity", choices=SEVERITIES, help="hide findings below this level")
     o.add_argument("--fail-on", choices=SEVERITIES[:-1] + ["none"],
                    help="exit 2 if any finding is at or above this severity")
@@ -104,6 +119,19 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
         CONFIG["ignore_rules"] = list(CONFIG.get("ignore_rules") or []) + [r.upper() for r in args.ignore_rule]
     if args.use_cli:
         CONFIG["use_cli"] = True
+    if args.no_color:
+        set_no_color(True)
+    by_name = Path(args.output).suffix.lower().lstrip(".") if args.output else ""
+    if args.format == "console" and by_name in RENDERERS:
+        args.format = by_name
+    fmt = "txt" if args.format == "console" else args.format
+    if args.compare:
+        try:
+            diff = compare_reports(*(read_report(p) for p in args.compare))
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, fmt, args.output, args.fail_on or CONFIG.get("fail_on", "none"), _emit)
     if args.list_rules is not None:
         return _emit(list_rules_text(args.list_rules), None)
     if args.explain:
@@ -117,8 +145,8 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
     if args.demo:
         rep, missed = run_demo()
         leak_ok = _secret_leak_check(rep)
-        if args.format != "console":
-            _emit(RENDERERS[args.format](rep), args.output)
+        if args.format != "console" or args.output:
+            _emit(RENDERERS[fmt](rep), args.output)
         elif not args.quiet:
             render_console(rep, verbose=not args.brief)
         print(f"[demo] expected={len(DEMO_EXPECTED)} detected={len(DEMO_EXPECTED) - len(missed)} "
@@ -135,10 +163,41 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
         "snap_state": args.snap_state, "snap_yaml": args.snap_yaml or [],
         "snapd_dir": args.snapd_dir, "snap_mount_dir": args.snap_mount_dir,
     }
-    rep = run_audit(opts)
-    rc = 0
+    accepted = []
+    if args.accept or CONFIG.get("accept_file"):
+        try:
+            accepted = load_accepted(args.accept or CONFIG["accept_file"])
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+    skipped: List = []
+    for key in ("metadata", "snap_yaml"):
+        opts[key] = known_only(opts[key], skipped)
+    for key in ("snap_list", "snap_connections", "snap_state"):
+        opts[key] = (known_only([opts[key]] if opts[key] else [], skipped) or [None])[0]
+    for p, why in skipped:
+        print(f"[ERROR] not graded: {p} ({why})", file=sys.stderr)
+    if args.export_dir and not Path(args.export_dir).expanduser().is_dir():
+        print(f"[ERROR] not a directory: {args.export_dir}", file=sys.stderr)
+        return 1
+    if args.flatpak_root and not Path(args.flatpak_root).expanduser().is_dir():
+        print(f"[ERROR] not a directory: {args.flatpak_root}", file=sys.stderr)
+        return 1
+    rep = run_audit(opts, accepted)
+    if nothing_found(rep):
+        print("[ERROR] nothing to audit: no Flatpak or Snap application, setting or export found", file=sys.stderr)
+        return 1
+    rep["min_severity"] = CONFIG.get("min_severity", "info")
+    if args.baseline:
+        try:
+            diff = compare_reports(read_report(args.baseline), rep)
+        except (OSError, ValueError) as e:
+            print(f"[ERROR] {e}", file=sys.stderr)
+            return 1
+        return show_diff(diff, fmt, args.output, args.fail_on or CONFIG.get("fail_on", "none"), _emit)
+    rc = 1 if skipped else 0
     if args.harden is not None:
-        rc = _emit(render_hardening(rep), args.harden)
+        rc = _emit(render_hardening(rep), args.harden) or rc
     if args.quiet:
         print(f"score={rep['score']} grade={rep['grade']} risk={rep['risk']} "
               f"findings={len(all_findings(rep))}")

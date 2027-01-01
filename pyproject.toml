@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "oflatsnap"
-version = "1.0"
+version = "2.0.0"
 description = "Flatpak & Snap sandbox permission auditor — parses Flatpak keyfile metadata, per-app overrides and remotes and scores the effective permission set (filesystem/device/socket/bus/portals); reads snap.yaml and interface connections flagging classic confinement and dangerous interfaces; with hardened override templates, CWE/ATT&CK, A–F grade and SARIF export"
 readme = "README.md"
 requires-python = ">=3.8"
