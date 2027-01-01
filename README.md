@@ -19,7 +19,7 @@ Flatpak · overrides · remotes · Snap · interfaces · confinement · effectiv
 
 ---
 
-> ⚠️ **AUTHORISED SECURITY TESTING USE ONLY.** Audit only systems you own or are
+> ⚠️ **AUTHORISED USE ONLY** Audit only systems you own or are
 > explicitly permitted to assess.
 
 ## 📌 Overview
